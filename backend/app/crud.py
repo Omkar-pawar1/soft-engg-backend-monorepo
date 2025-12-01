@@ -559,7 +559,7 @@ async def create_feedback(db: AsyncSession, user_id: int, inp: FeedbackCreate) -
         target_id=inp.target_id,
         target_type=inp.target_type.value,
         rating=inp.rating,
-        aspect_ratings=json.dumps(inp.aspect_ratings) if inp.aspect_ratings else None,
+        aspect_ratings=inp.aspect_ratings if inp.aspect_ratings else None,
         comment=inp.comment,
         created_at=datetime.now()
     )

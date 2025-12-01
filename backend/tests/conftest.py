@@ -14,6 +14,7 @@ from app import crud, schemas
 
 # Test database URL (use same as main for now, or create separate test DB)
 TEST_DATABASE_URL = settings.DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://")
+# TEST_DATABASE_URL = settings.TEST_DATABASE_URL
 
 # Create test engine
 test_engine = create_async_engine(TEST_DATABASE_URL, echo=False)

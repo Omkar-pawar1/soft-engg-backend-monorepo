@@ -400,7 +400,7 @@ class Feedback(Base):
     target_id = Column(Integer, nullable=False)  # assessment_id, slide_deck_id or study_guide_id
     target_type = Column(Enum(FeedbackTargetType), nullable=False)
     rating = Column(Float, nullable=False)  # 1–5 scale
-    aspect_ratings = Column(Text, nullable=True)  # JSON string: {"design":4,"content":5,...}
+    aspect_ratings = Column(JSON, nullable=True)  # JSON string: {"design":4,"content":5,...}
     comment = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 

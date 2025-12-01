@@ -10,6 +10,7 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str
+    TEST_DATABASE_URL: str
 
     # Gemini API
     GEMINI_API_KEY: str

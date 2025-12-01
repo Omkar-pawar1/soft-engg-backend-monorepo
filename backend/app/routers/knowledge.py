@@ -24,7 +24,7 @@ router = APIRouter(prefix="/knowledge", tags=["Knowledge Assistant"])
 async def upload_document(
     file: UploadFile = File(...),
     title: str = None,
-    course_id: int = 1,
+    course_id: int = None,
     current_user: models.User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):

@@ -2,6 +2,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
+from app.dependencies import get_current_user
+from app.models import User
 from app.schemas import FeedbackCreate, FeedbackResponse, FeedbackTargetType
 from app.crud import create_feedback, list_feedback
 
@@ -12,9 +14,9 @@ router = APIRouter(prefix="/feedback", tags=["Feedback"])
 async def submit_feedback(
     inp: FeedbackCreate,
     db: AsyncSession = Depends(get_db),
-    user_id: int = 1 # TODO: Replace with user auth
+    current_user: User = Depends(get_current_user)
 ):
-    return await create_feedback(db, user_id, inp)
+    return await create_feedback(db, current_user.id, inp)
 
 
 @router.get("/", response_model=list[FeedbackResponse])

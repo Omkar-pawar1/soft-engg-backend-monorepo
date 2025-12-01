@@ -383,10 +383,10 @@ class SlideDeckOut(BaseModel):
     status: SlideDeckStatus
     controls: SlideDeckControls
     slides: List[SlideOut] = []
-    created_at: str
+    created_at: datetime
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class WorkflowStatus(str, Enum):
     PENDING = "PENDING"
@@ -410,8 +410,8 @@ class WorkflowRequestOut(BaseModel):
     admin_decision: Optional[str] = None
     agent_reasoning: Optional[str] = None
     last_run_report: Optional[dict] = None
-    created_at: str
-    resolved_at: Optional[str]
+    created_at: datetime
+    resolved_at: Optional[datetime]
     class Config:
         from_attributes = True
 
@@ -430,6 +430,6 @@ class FeedbackCreate(BaseModel):
 class FeedbackResponse(FeedbackCreate):
     id: int
     user_id: int
-    created_at: str
+    created_at: datetime
     class Config:
         from_attributes = True
