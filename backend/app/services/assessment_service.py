@@ -2,7 +2,7 @@
 Assessment Generator Service
 app/services/assessment_service.py
 """
-from typing import List, Dict, Any
+from typing import List, Dict
 import json
 import PyPDF2
 import io

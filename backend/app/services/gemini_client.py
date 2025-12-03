@@ -87,8 +87,13 @@ gemini_client = GeminiClient()
 
 async def get_gemini_content(prompt: str, response_format: str = 'text', **kwargs):
     """Unified async interface for Gemini LLM completion (used by other services)"""
-    result = await gemini_client.generate_completion(prompt)
-    if response_format == "json":
-        import json
-        return json.loads(result)
-    return result
+    try:
+        result = await gemini_client.generate_completion(prompt)
+        if response_format == "json":
+            import json
+            return json.loads(result)
+        return result
+    
+    except Exception as e:
+        print(f"Error generating content: {e}")
+        raise

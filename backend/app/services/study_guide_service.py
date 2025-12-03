@@ -188,7 +188,7 @@ Return only the topic names, one per line.
 
             topics = [line.strip('- ').strip() for line in response.split('\n') if line.strip()]
             return topics[:10]  # Max 10 topics
-        except:
+        except Exception:
             # Fallback: use first words of each key point
             return list(set(point.split()[0] for point in all_key_points[:10]))
 
@@ -209,7 +209,7 @@ Return only the topic names, one per line.
                 key_points = []
 
             return summary, key_points
-        except:
+        except Exception:
             return response[:200], []
 
     def _create_fallback_guide(self, title: str, segment_analyses: List[Dict]) -> str:

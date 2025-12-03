@@ -381,7 +381,7 @@ class SlideDeckOut(BaseModel):
     id: int
     title: str
     status: SlideDeckStatus
-    controls: SlideDeckControls
+    # controls: SlideDeckControls
     slides: List[SlideOut] = []
     created_at: datetime
 

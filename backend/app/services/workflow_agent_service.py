@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime
+from datetime import datetime, timezone
 import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import WorkflowRequest, WorkflowStatus
@@ -75,7 +75,7 @@ async def run_agent_analysis(
         # Save reasoning and last_run
         request.agent_reasoning = agent_json["reasoning"] if agent_json and "reasoning" in agent_json else agent_output
         request.last_run_report = {"raw": agent_output, "parsed": agent_json}
-        request.resolved_at = datetime.utcnow()
+        request.resolved_at = datetime.now(timezone.utc)
         await db.commit()
         return request
     except Exception as e:

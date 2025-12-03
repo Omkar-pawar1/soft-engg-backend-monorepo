@@ -1,10 +1,10 @@
 """
 SQLAlchemy Models for Knowledge Assistant
 """
+
 from sqlalchemy import Column, Integer, String, Text, Boolean, Float, ForeignKey, DateTime, JSON, Enum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from datetime import datetime
 import enum
 
 from .database import Base
@@ -87,8 +87,8 @@ class User(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
-    documents = relationship("Document", back_populates="uploader")
-    conversations = relationship("Conversation", back_populates="student")
+    documents = relationship("Document", back_populates="uploader", lazy="selectin")
+    conversations = relationship("Conversation", back_populates="student", lazy="selectin")
 
 
 class Course(Base):
@@ -160,7 +160,7 @@ class Conversation(Base):
     # Relationships
     student = relationship("User", back_populates="conversations")
     course = relationship("Course", back_populates="conversations")
-    messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan")
+    messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan", lazy="selectin")
 
 
 class Message(Base):
@@ -186,7 +186,7 @@ class Message(Base):
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 
     # Relationships
-    conversation = relationship("Conversation", back_populates="messages")
+    conversation = relationship("Conversation", back_populates="messages", lazy="selectin")
 
 
 class StudyGuide(Base):
@@ -250,7 +250,7 @@ class VideoSegment(Base):
     key_points = Column(JSON)  # List of key points
 
     # Relationships
-    study_guide = relationship("StudyGuide", backref="segments")
+    study_guide = relationship("StudyGuide", backref="video_segments", lazy="selectin")
 
 
 class Assessment(Base):
@@ -294,7 +294,7 @@ class Assessment(Base):
     # Relationships
     course = relationship("Course", backref="assessments")
     creator = relationship("User", backref="created_assessments")
-    questions = relationship("Question", back_populates="assessment", cascade="all, delete-orphan")
+    questions = relationship("Question", back_populates="assessment", cascade="all, delete-orphan", lazy="selectin")
 
 
 class Question(Base):
@@ -323,7 +323,7 @@ class Question(Base):
     order = Column(Integer)
 
     # Relationships
-    assessment = relationship("Assessment", back_populates="questions")
+    assessment = relationship("Assessment", back_populates="questions", lazy="selectin")
 
 
 class AssessmentAttempt(Base):
@@ -346,7 +346,7 @@ class AssessmentAttempt(Base):
     time_taken_minutes = Column(Integer, nullable=True)
 
     # Relationships
-    assessment = relationship("Assessment")
+    assessment = relationship("Assessment", lazy="selectin")
     student = relationship("User")
 
 
@@ -356,11 +356,11 @@ class SlideDeck(Base):
     owner_id = Column(Integer, nullable=False)
     title = Column(String, nullable=False)
     status = Column(Enum(SlideDeckStatus), default=SlideDeckStatus.PENDING, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
     num_slides = Column(Integer)
     desired_depth = Column(String)
     reference_document_ids = Column(JSON, nullable=True)  # [int]
-    slides = relationship("Slide", back_populates="slide_deck")
+    slides = relationship("Slide", back_populates="slide_deck", lazy="selectin")
 
 
 class Slide(Base):
@@ -372,7 +372,7 @@ class Slide(Base):
     notes_md = Column(Text)    # Markdown for speaker notes
     image_url = Column(String, nullable=True)
     position = Column(Integer)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     slide_deck = relationship("SlideDeck", back_populates="slides")
 
@@ -384,7 +384,7 @@ class WorkflowRequest(Base):
     title = Column(String, nullable=False)
     description = Column(Text)
     request_type = Column(String, nullable=False)  # extension, objection, etc.
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
     status = Column(Enum(WorkflowStatus), default=WorkflowStatus.PENDING)
     agent_decision = Column(String, nullable=True)
     admin_decision = Column(String, nullable=True)
@@ -402,5 +402,5 @@ class Feedback(Base):
     rating = Column(Float, nullable=False)  # 1–5 scale
     aspect_ratings = Column(JSON, nullable=True)  # JSON string: {"design":4,"content":5,...}
     comment = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 

@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+"""Authentication API Endpoints"""
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from app.crud import create_user, get_user_by_username, get_user_by_email, hash_password, verify_password
 from app.models import User
 from app.database import get_db
 from app.auth.jwt import create_access_token
 from app.services.email_service import send_email_async
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import secrets
 import os
 from app.schemas import UserCreate, UserResponse, Token
@@ -21,11 +22,11 @@ async def register(user: UserCreate, db: AsyncSession = Depends(get_db)):
     # Check user exists...
     db_user = await get_user_by_username(db, user.username)
     if db_user:
-        raise HTTPException(status_code=400, detail="Username already registered")
+        raise HTTPException(status_code=409, detail="Username already registered")
 
     db_user = await get_user_by_email(db, user.email)
     if db_user:
-        raise HTTPException(status_code=400, detail="Email already registered")
+        raise HTTPException(status_code=409, detail="Email already registered")
 
     """Register a new user"""
     return await create_user(db=db, user=user)
@@ -38,10 +39,17 @@ async def login(form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = 
     """Login and get access token"""
     user = await get_user_by_username(db, form.username)
     
-    if not user or not verify_password(form.password, user.hashed_password):
+    if not user:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
+            status_code=404,
+            detail="Incorrect Username",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    if not verify_password(form.password, user.hashed_password):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect Password",
             headers={"WWW-Authenticate": "Bearer"},
         )
     
@@ -56,7 +64,7 @@ async def password_reset_request(email: str, background_tasks: BackgroundTasks, 
     if not user:
         raise HTTPException(status_code=404, detail="Email not found")
     token = secrets.token_urlsafe(32)
-    expiry = datetime.utcnow() + timedelta(hours=2)
+    expiry = datetime.now(timezone.utc) + timedelta(hours=2)
     user.password_reset_token = token
     user.password_reset_expiry = expiry
     await db.commit()
@@ -72,10 +80,10 @@ async def password_reset_request(email: str, background_tasks: BackgroundTasks, 
 async def password_reset(token: str, new_password: str, db: AsyncSession = Depends(get_db)):
     user = await db.execute(select(User).where(User.password_reset_token == token))
     user = user.scalar_one_or_none()
-    if not user or user.password_reset_expiry < datetime.utcnow():
-        raise HTTPException(status_code=400, detail="Token expired or invalid.")
+    if not user or user.password_reset_expiry < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="Token expired or invalid.")
     user.hashed_password = hash_password(new_password)
     user.password_reset_token = None
     user.password_reset_expiry = None
     await db.commit()
-    return {"msg": "Password updated."}
+    return {"msg": "Password updated successfully."}

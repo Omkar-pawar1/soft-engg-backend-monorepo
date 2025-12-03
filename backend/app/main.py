@@ -5,7 +5,7 @@ from fastapi import FastAPI, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime
+from datetime import datetime, timezone
 
 from .config import settings
 from . import crud, schemas
@@ -72,7 +72,7 @@ async def health_check():
     """Detailed health check"""
     return {
         "status": "healthy",
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "services": {
             "api": "operational",
             "database": "operational",
@@ -83,7 +83,7 @@ async def health_check():
 
 # ============ Course Endpoints ============
 
-@app.post("/courses", response_model=schemas.CourseResponse, status_code=status.HTTP_201_CREATED)
+@app.post("/courses", response_model=schemas.CourseResponse, status_code=201)
 async def create_course(
     course: schemas.CourseCreate,
     db: AsyncSession = Depends(get_db)

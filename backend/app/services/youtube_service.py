@@ -4,7 +4,7 @@ app/services/youtube_service.py
 """
 from youtube_transcript_api import YouTubeTranscriptApi
 from pytubefix import YouTube
-from typing import List, Dict, Optional
+from typing import List, Dict
 import re
 
 
@@ -81,7 +81,7 @@ class YouTubeService:
             return transcript
         except Exception as e:
             print(f"Error getting transcript: {e}")
-            raise ValueError(f"Could not get captions for video. Error: {str(e)}")
+            raise ValueError(f"{str(e)}")
 
     @staticmethod
     def check_captions_available(video_id: str) -> bool:

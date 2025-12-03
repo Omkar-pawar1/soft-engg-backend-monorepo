@@ -29,7 +29,6 @@ dependencies = [
     "python-jose[cryptography]>=3.5.0",
     "python-multipart>=0.0.20",
     "python-pptx>=1.0.2",
-    "pytube>=15.0.0",
     "pytubefix>=10.3.5",
     "sentence-transformers>=5.1.2",
     "sqlalchemy>=2.0.44",
@@ -46,6 +45,12 @@ dev = [
 
 [tool.ruff]
 line-length = 120
+lint.ignore = [
+    "E402",
+    "E712",
+    "F403",
+    "F405"
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

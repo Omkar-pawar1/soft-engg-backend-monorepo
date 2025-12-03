@@ -1,3 +1,4 @@
+"""Workflow Automation API Endpoints"""
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
@@ -37,5 +38,5 @@ async def get_request(
 ):
     obj = await get_workflow_request_by_id(db, id)
     if not obj:
-        raise HTTPException(status_code=404)
+        raise HTTPException(status_code=404, detail="Workflow request not found")
     return obj

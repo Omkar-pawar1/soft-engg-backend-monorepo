@@ -1,6 +1,4 @@
-"""
-Knowledge Assistant API Endpoints
-"""
+"""Knowledge Assistant API Endpoints"""
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
@@ -20,7 +18,7 @@ router = APIRouter(prefix="/knowledge", tags=["Knowledge Assistant"])
 
 # ============ Document Management ============
 
-@router.post("/documents", response_model=schemas.DocumentResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/documents", response_model=schemas.DocumentResponse, status_code=201)
 async def upload_document(
     file: UploadFile = File(...),
     title: str = None,
@@ -41,7 +39,7 @@ async def upload_document(
     # Check file size
     if file_size > settings.MAX_FILE_SIZE:
         raise HTTPException(
-            status_code=400,
+            status_code=413,
             detail=f"File too large. Max size: {settings.MAX_FILE_SIZE} bytes"
         )
 
@@ -103,7 +101,7 @@ async def list_documents(
 
 # ============ Conversation Management ============
 
-@router.post("/conversations", response_model=schemas.ConversationResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/conversations", response_model=schemas.ConversationResponse, status_code=201)
 async def create_conversation(
     conversation: schemas.ConversationCreate,
     db: AsyncSession = Depends(get_db),
@@ -208,8 +206,8 @@ Please provide a clear, educational answer based on the context above."""
             system_instruction=system_instruction,
             temperature=0.7
         )
-    except Exception as e:
-        ai_response = f"I apologize, but I encountered an error processing your question. Please try again or contact your TA."
+    except Exception:
+        ai_response = "I apologize, but I encountered an error processing your question. Please try again or contact your TA."
         confidence_score = 0.0
 
     # Save AI response

@@ -6,9 +6,8 @@ from chromadb.config import Settings as ChromaSettings
 from typing import List, Dict
 import PyPDF2
 import io
-import os
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models import Document  # Make sure this matches your project
+from app.models import Document
 
 from ..config import settings
 from .gemini_client import gemini_client

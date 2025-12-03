@@ -1,7 +1,6 @@
 from app.schemas import SlideDeckControls, SlideCreate
 from typing import List
 from app.services.gemini_client import get_gemini_content
-from app.services.rag_service import extract_text_from_documents
 
 async def generate_slides_with_gemini(
     title: str,
@@ -23,14 +22,14 @@ async def generate_slides_with_gemini(
         Aim for {controls.desired_depth} level of detail.
         Output:
         - For each slide, a dict: {{'title':..., 'content_md':..., 'notes_md':..., 'image_url':...}}
-        Only output JSON list, no commentary.
+        Only output valid JSON list, Do not wrap the JSON in triple backticks/code fences, Do not include markdown, No commentary.
         -----
         MATERIAL TO SUMMARIZE:
         {reference_text}
         """
     )
     slide_json = await get_gemini_content(prompt, response_format="json")  # List[dict]
-    slides = [SlideCreate(**slide) for slide in slide_json]
+    slides = [SlideCreate(position=i+1, **slide) for i, slide in enumerate(slide_json)]
     return slides
 
 async def create_slide_deck(
@@ -58,7 +57,7 @@ async def create_slide_deck(
             content_md=slide.content_md,
             notes_md=slide.notes_md,
             image_url=slide.image_url,
-            position=idx
+            position=idx+1
         ))
     await db.commit()
     return deck.id

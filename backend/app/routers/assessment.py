@@ -1,9 +1,7 @@
-"""
-Assessment Generator API
-app/routers/assessment.py
-"""
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+"""Assessment Generator API Endpoints"""
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 from typing import List
 from datetime import datetime
 
@@ -69,10 +67,10 @@ async def process_assessment_generation(
             status=models.AssessmentStatus.COMPLETED
         )
 
-        print(f"✅ Assessment {assessment_id} generated successfully")
+        print(f"Assessment {assessment_id} generated successfully")
 
     except Exception as e:
-        print(f"❌ Error generating assessment {assessment_id}: {e}")
+        print(f"Error generating assessment {assessment_id}: {e}")
 
         # Update status to failed
         await crud.update_assessment_completion(
@@ -85,7 +83,7 @@ async def process_assessment_generation(
 
 # ============ Assessment CRUD ============
 
-@router.post("/", response_model=schemas.AssessmentResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=schemas.AssessmentResponse, status_code=201)
 async def create_assessment(
     assessment: schemas.AssessmentCreate,
     background_tasks: BackgroundTasks,
@@ -187,7 +185,7 @@ async def list_assessments(
     }
 
 
-@router.delete("/{assessment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{assessment_id}", status_code=204)
 async def delete_assessment(
     assessment_id: int,
     current_user: models.User = Depends(get_current_user),
@@ -267,7 +265,7 @@ async def submit_attempt(
 
     # Grade answers
     answers_dict = {ans.question_id: ans.answer for ans in submission.answers}
-    score = self._grade_assessment(assessment.questions, answers_dict)
+    score = _grade_assessment(assessment.questions, answers_dict)
 
     # Calculate time taken
     time_taken = int((datetime.now() - attempt.started_at).total_seconds() / 60)

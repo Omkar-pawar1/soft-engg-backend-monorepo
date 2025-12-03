@@ -1,4 +1,5 @@
-import httpx, os
+import os
+import httpx
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
 EMAIL_SENDER = os.getenv("EMAIL_SENDER")
 SENDGRID_URL = "https://api.sendgrid.com/v3/mail/send"
