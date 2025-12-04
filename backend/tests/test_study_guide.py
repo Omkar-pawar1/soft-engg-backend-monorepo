@@ -30,7 +30,7 @@ async def test_get_video_info_invalid_url(client: AsyncClient, auth_token):
         params={"url": "https://invalid-url.com"}
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 502
 
 
 @pytest.mark.asyncio

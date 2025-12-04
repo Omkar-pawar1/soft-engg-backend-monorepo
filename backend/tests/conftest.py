@@ -3,7 +3,7 @@ Pytest Configuration and Fixtures
 """
 import pytest
 import asyncio
-from httpx import AsyncClient
+from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from typing import AsyncGenerator
 
@@ -12,9 +12,8 @@ from app.database import Base, get_db
 from app.config import settings
 from app import crud, schemas
 
-# Test database URL (use same as main for now, or create separate test DB)
-TEST_DATABASE_URL = settings.DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://")
-# TEST_DATABASE_URL = settings.TEST_DATABASE_URL
+# Test database URL (use an in-memory SQLite DB shared across connections)
+TEST_DATABASE_URL = settings.TEST_DATABASE_URL
 
 # Create test engine
 test_engine = create_async_engine(TEST_DATABASE_URL, echo=False)
@@ -31,6 +30,15 @@ def event_loop():
     loop.close()
 
 
+@pytest.fixture(scope="function", autouse=True)
+async def setup_test_db():
+    async with test_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+    yield
+
+
+# Override FastAPI's DB dependency
 async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
     """Override database dependency for testing"""
     async with TestAsyncSessionLocal() as session:
@@ -47,10 +55,11 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+# HTTP client
 @pytest.fixture(scope="function")
 async def client() -> AsyncGenerator[AsyncClient, None]:
     """HTTP client for API testing"""
-    async with AsyncClient(app=app, base_url="http://test") as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
 
 
@@ -81,6 +90,33 @@ async def test_course(db_session: AsyncSession):
         )
     )
     return course
+
+
+# Auth token
+@pytest.fixture(scope="function")
+async def auth_token(client: AsyncClient, db_session: AsyncSession):
+    """
+    Creates a test user and returns a valid auth token.
+    """
+    # Create the user in the database
+    user = await crud.create_user(
+        db=db_session,
+        user=schemas.UserCreate(
+            email="testauth@example.com",
+            username="testauth",
+            password="testpass123",
+            full_name="Auth Test User"
+        )
+    )
+
+    # Login and get the auth token
+    response = await client.post("/auth/login",
+        data={"username": "testauth", "password": "testpass123"}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert "access_token" in data
+    return data["access_token"]
 
 
 @pytest.mark.asyncio
