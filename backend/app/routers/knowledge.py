@@ -1,5 +1,5 @@
 """Knowledge Assistant API Endpoints"""
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, status
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, Form
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 import os
@@ -20,9 +20,9 @@ router = APIRouter(prefix="/knowledge", tags=["Knowledge Assistant"])
 
 @router.post("/documents", response_model=schemas.DocumentResponse, status_code=201)
 async def upload_document(
+    course_id: int = Form(...),
+    title: str = Form(...),
     file: UploadFile = File(...),
-    title: str = None,
-    course_id: int = None,
     current_user: models.User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):

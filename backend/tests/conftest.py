@@ -99,7 +99,7 @@ async def auth_token(client: AsyncClient, db_session: AsyncSession):
     Creates a test user and returns a valid auth token.
     """
     # Create the user in the database
-    user = await crud.create_user(
+    await crud.create_user(
         db=db_session,
         user=schemas.UserCreate(
             email="testauth@example.com",

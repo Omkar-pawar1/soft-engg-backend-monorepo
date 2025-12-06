@@ -1,10 +1,8 @@
-import asyncio
 from datetime import datetime, timezone
 import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import WorkflowRequest, WorkflowStatus
 from langchain_google_genai import ChatGoogleGenerativeAI
-import langchain
 from typing import Optional
 from app.config import settings
 
@@ -21,11 +19,25 @@ Given below is a new admin workflow request. Your tasks:
    - If similar requests were approved before and the student history is good, recommend AUTO-APPROVAL.
    - If requester has a negative pattern or the request lacks justification, REJECT.
 3. If unsure, summarize reasoning and recommend MANUAL REVIEW.
-Return output as JSON: {"decision": "AUTO_APPROVE"|"REJECT"|"MANUAL_REVIEW", "reasoning": string, "policy_check": string}
-\nREQUEST DETAILS:\nTitle: {request.title}\nDescription: {request.description}\nType: {request.request_type}\nCreated At: {request.created_at}\nRequester ID: {request.requester_id}
+
+Return output as JSON, Do not wrap the JSON in triple backticks/code fences:
+{{
+  "decision": "AUTO_APPROVE / REJECT / MANUAL_REVIEW",
+  "reasoning": "Provide detailed reasoning here",
+  "policy_check": "Explain policy applied"
+}}
+
+REQUEST DETAILS:
+Title: {request.title}
+Description: {request.description}
+Type: {request.request_type}
+Created At: {request.created_at}
+Requester ID: {request.requester_id}
 '''
+
     if requester_history:
         base_prompt += f'\nRequester History:\n{requester_history}\n'
+
     return base_prompt
 
 async def run_agent_analysis(
@@ -39,10 +51,12 @@ async def run_agent_analysis(
     """
     try:
         prompt = build_workflow_agent_prompt(request, requester_history)
+
         llm = ChatGoogleGenerativeAI(model=settings.GEMINI_MODEL, google_api_key=settings.GEMINI_API_KEY)
-        chain = langchain.chains.LLMChain(llm=llm, prompt=prompt)
-        loop = asyncio.get_event_loop()
-        agent_output = await loop.run_in_executor(None, chain.run, {})
+        
+        # Run chain asynchronously
+        agent_output = await llm.apredict(prompt)
+        print(agent_output)
 
         # Attempt to extract JSON; fallback to text parse
         import json
@@ -51,8 +65,9 @@ async def run_agent_analysis(
             agent_json = json.loads(agent_output)
         except Exception:
             agent_json = None
-        # Decision logic
-        if agent_json and isinstance(agent_json, dict) and 'decision' in agent_json:
+        
+        # Determine decision
+        if agent_json and isinstance(agent_json, dict) and "decision" in agent_json:
             decision = agent_json['decision'].upper()
         else:
             raw = agent_output.upper()
@@ -62,6 +77,7 @@ async def run_agent_analysis(
                 decision = "REJECTED"
             else:
                 decision = "MANUAL_REVIEW"
+        
         # Map decision to status
         if decision == "AUTO_APPROVE":
             request.agent_decision = "AUTO_APPROVED"
@@ -72,12 +88,15 @@ async def run_agent_analysis(
         else:
             request.agent_decision = "MANUAL_REVIEW"
             request.status = WorkflowStatus.IN_PROGRESS
+        
         # Save reasoning and last_run
-        request.agent_reasoning = agent_json["reasoning"] if agent_json and "reasoning" in agent_json else agent_output
+        request.agent_reasoning = agent_json.get("reasoning", agent_output) if agent_json else agent_output
         request.last_run_report = {"raw": agent_output, "parsed": agent_json}
         request.resolved_at = datetime.now(timezone.utc)
+
         await db.commit()
         return request
+    
     except Exception as e:
         logging.exception(f"Agent analysis failed: {e}")
         request.agent_decision = "ERROR"

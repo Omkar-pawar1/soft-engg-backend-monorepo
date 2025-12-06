@@ -143,7 +143,7 @@ async def extract_text_from_documents(
         doc = await db.get(Document, doc_id)
         if not doc:
             continue
-        # Adapt according to your document model!
+        # Adapt according to the document model!
         if hasattr(doc, "file_path") and doc.file_path:
             # Read file from disk
             with open(doc.file_path, "rb") as f:

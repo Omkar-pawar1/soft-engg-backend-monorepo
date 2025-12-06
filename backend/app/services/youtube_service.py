@@ -84,12 +84,12 @@ class YouTubeService:
             raise ValueError(f"{str(e)}")
 
     @staticmethod
-    def check_captions_available(video_id: str) -> bool:
+    def check_captions_available(url: str) -> bool:
         """Check if video has captions available"""
         try:
-            transcript_list = YouTubeTranscriptApi().fetch(video_id)
-            return len(list(transcript_list)) > 0
-        except:
+            transcript_list = YouTube(url).captions
+            return any(key in transcript_list for key in ('en', 'a.en'))
+        except Exception:
             return False
 
     @staticmethod

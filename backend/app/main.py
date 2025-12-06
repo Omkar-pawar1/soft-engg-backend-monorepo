@@ -1,7 +1,7 @@
 """
 EduAssist FastAPI Application
 """
-from fastapi import FastAPI, Depends, status
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -48,7 +48,7 @@ app.add_middleware(
 # Include routers
 app.include_router(auth.router, tags=["Authentication"])
 app.include_router(knowledge.router, tags=["Knowledge Assistant"])
-app.include_router(study_guide.router, tags=["Content Priority Tagger"])
+app.include_router(study_guide.router, tags=["Study Guide Generator"])
 app.include_router(workflow_agent.router, tags=["Workflow Automation"])
 app.include_router(assessment.router, tags=["Assessment Generator"])
 app.include_router(slide_deck.router, tags=["Slide Deck Generator"])

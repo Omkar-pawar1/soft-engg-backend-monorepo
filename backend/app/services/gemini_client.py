@@ -67,11 +67,18 @@ class GeminiClient:
             embeddings = []
             for text in texts:
                 result = await self._embed_async(text)
-                embeddings.append(result['embedding'])
+                
+                if hasattr(result, "embeddings"):
+                    vector = result.embeddings[0].values
+                elif hasattr(result, "embedding"):
+                    vector = result.embedding.values
+                else:
+                    raise RuntimeError(f"Unexpected embedding structure: {result}")
+                
+                embeddings.append(vector)
             return embeddings
         except Exception as e:
-            print(f"Error generating embeddings: {e}")
-            raise
+            raise RuntimeError(f"Error generating embeddings: {e}")
 
     @async_wrap
     def _embed_async(self, text: str):

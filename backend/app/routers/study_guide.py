@@ -1,5 +1,5 @@
 """Study Guide Generator API Endpoints"""
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 
@@ -9,7 +9,7 @@ from .. import crud, schemas, models
 from ..services.youtube_service import youtube_service
 from ..services.study_guide_service import study_guide_service
 
-router = APIRouter(prefix="/study-guides", tags=["Content Priority Tagger"])
+router = APIRouter(prefix="/study-guides", tags=["Study Guide Generator"])
 
 
 # ============ Video Information ============
@@ -32,7 +32,7 @@ async def get_video_info(
         metadata = youtube_service.get_video_metadata(url)
 
         # Check captions
-        has_captions = youtube_service.check_captions_available(video_id)
+        has_captions = youtube_service.check_captions_available(url)
 
         return {
             "video_id": video_id,
@@ -43,7 +43,7 @@ async def get_video_info(
         }
 
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Error getting video info: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Error getting video info: {str(e)}")
 
 
 # ============ Study Guide Generation ============
@@ -127,8 +127,8 @@ async def create_study_guide(
         metadata = youtube_service.get_video_metadata(guide.youtube_url)
 
         # Check captions available
-        if not youtube_service.check_captions_available(video_id):
-            raise HTTPException(status_code=502, detail="Video does not have captions available")
+        if not youtube_service.check_captions_available(guide.youtube_url):
+            raise HTTPException(status_code=400, detail="Video does not have captions available")
 
         # Create study guide record
         db_guide = await crud.create_study_guide(
@@ -160,7 +160,7 @@ async def create_study_guide(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Error creating study guide: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error creating study guide: {str(e)}")
 
 
 @router.get("/", response_model=schemas.StudyGuideListResponse)
@@ -226,9 +226,9 @@ async def delete_study_guide(
 
 # ============ Get Transcript for Preview ============
 
-@router.get("/transcript/{video_id}")
+# @router.get("/transcript/{video_url}")
 async def get_video_transcript(
-    video_id: str,
+    video_url: str,
     start: int = 0,
     end: int = None,
     current_user: models.User = Depends(get_current_user)
@@ -239,7 +239,7 @@ async def get_video_transcript(
     Used by frontend to show transcript before creating study guide
     """
     try:
-        transcript = youtube_service.get_transcript(video_id)
+        transcript = youtube_service.check_captions_available(video_url)
 
         if end:
             # Extract segment
@@ -251,4 +251,4 @@ async def get_video_transcript(
         return {"segments": transcript}
 
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Error getting transcript: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Error getting transcript: {str(e)}")

@@ -80,7 +80,7 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     password_reset_token = Column(String, nullable=True)
-    password_reset_expiry = Column(DateTime, nullable=True)
+    password_reset_expiry = Column(DateTime(timezone=True), nullable=True)
     full_name = Column(String(255))
     is_active = Column(Boolean, default=True)
     is_student = Column(Boolean, default=True)
@@ -390,7 +390,7 @@ class WorkflowRequest(Base):
     admin_decision = Column(String, nullable=True)
     agent_reasoning = Column(Text, nullable=True)
     last_run_report = Column(JSON, nullable=True)
-    resolved_at = Column(DateTime, nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class Feedback(Base):

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, model_validator
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from enum import Enum
@@ -156,6 +156,12 @@ class PrioritySegment(BaseModel):
     start: int = Field(..., ge=0, description="Start time in seconds")
     end: int = Field(..., gt=0, description="End time in seconds")
     priority: Priority = Priority.MEDIUM
+
+    @model_validator(mode="after")
+    def validate_times(self):
+        if self.end <= self.start:
+            raise ValueError("End time must be greater than start time")
+        return self
 
 
 class StudyGuideCreate(BaseModel):
@@ -352,15 +358,24 @@ class AssessmentPreview(BaseModel):
     duration_minutes: Optional[int] = None
     questions: List[QuestionPreview] = []
 
+
+"""
+Slide Deck Generator Schemas
+"""
+
+# Enums
 class SlideDeckStatus(str, Enum):
     PENDING = "PENDING"
     GENERATING = "GENERATING"
     COMPLETE = "COMPLETE"
     FAILED = "FAILED"
 
+
+# Request/Response Models
 class SlideDeckControls(BaseModel):
     num_slides: int = Field(default=10, ge=3, le=30)
     desired_depth: str = Field(default="summary", description="summary, normal, in-depth")
+
 
 class SlideCreate(BaseModel):
     title: str
@@ -369,25 +384,33 @@ class SlideCreate(BaseModel):
     image_url: Optional[str] = None
     position: int
 
+
 class SlideOut(SlideCreate):
     id: int
+
 
 class SlideDeckCreate(BaseModel):
     title: str
     controls: SlideDeckControls
     reference_document_ids: Optional[List[int]] = []
 
+
 class SlideDeckOut(BaseModel):
     id: int
     title: str
     status: SlideDeckStatus
-    # controls: SlideDeckControls
     slides: List[SlideOut] = []
     created_at: datetime
 
     class Config:
         from_attributes = True
 
+
+"""
+Workflow Automation Schemas
+"""
+
+# Enums
 class WorkflowStatus(str, Enum):
     PENDING = "PENDING"
     IN_PROGRESS = "IN_PROGRESS"
@@ -395,10 +418,13 @@ class WorkflowStatus(str, Enum):
     REJECTED = "REJECTED"
     AUTO_APPROVED = "AUTO_APPROVED"
 
+
+# Request/Response Models
 class WorkflowRequestCreate(BaseModel):
     title: str
     description: str
     request_type: str
+
 
 class WorkflowRequestOut(BaseModel):
     id: int
@@ -415,17 +441,26 @@ class WorkflowRequestOut(BaseModel):
     class Config:
         from_attributes = True
 
+
+"""
+Feedback Schemas
+"""
+
+# Enums
 class FeedbackTargetType(str, Enum):
     assessment = "assessment"
     study_guide = "study_guide"
     slide_deck = "slide_deck"
 
+
+# Request/Response Models
 class FeedbackCreate(BaseModel):
     target_id: int
     target_type: FeedbackTargetType
     rating: float = Field(ge=1, le=5)
     aspect_ratings: Optional[Dict[str, float]] = None  # {"difficulty":3, ...}
     comment: Optional[str] = None
+
 
 class FeedbackResponse(FeedbackCreate):
     id: int

@@ -49,7 +49,6 @@ async def list_decks(
 
 @router.put("/{deck_id}/slide/{slide_id}", response_model=SlideOut)
 async def update_slide(
-    # deck_id: int,
     slide_id: int,
     content_md: str,
     notes_md: Optional[str] = None,

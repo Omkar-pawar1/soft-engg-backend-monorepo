@@ -3,6 +3,7 @@ Database CRUD operations
 """
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from passlib.context import CryptContext
 from app.models import *
 from app.schemas import *
@@ -372,23 +373,15 @@ async def create_question(
 async def get_assessment(
     db: AsyncSession,
     assessment_id: int,
-    include_answers: bool = False
 ) -> Optional[Assessment]:
     """Get assessment by ID"""
     result = await db.execute(
         select(Assessment)
+        .options(selectinload(Assessment.questions))
         .where(Assessment.id == assessment_id)
         .where(Assessment.is_deleted == False)
     )
-    assessment = result.scalar_one_or_none()
-
-    # If not including answers, remove them from questions
-    if assessment and not include_answers:
-        for question in assessment.questions:
-            question.correct_answer = None
-            question.explanation = None
-
-    return assessment
+    return result.scalar_one_or_none()
 
 
 async def get_assessments(

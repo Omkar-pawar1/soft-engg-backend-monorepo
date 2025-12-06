@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
-from datetime import datetime
+from datetime import datetime, timezone
 
 from ..database import get_db
 from ..dependencies import get_current_user
@@ -30,7 +30,7 @@ async def process_assessment_generation(
         reference_materials = []
         if reference_document_ids:
             for doc_id in reference_document_ids:
-                doc = await crud.get_document(db, doc_id)
+                doc = await crud.get_documents(db, doc_id)
                 if doc and doc.file_path:
                     # Read document
                     try:
@@ -122,47 +122,6 @@ async def create_assessment(
     return db_assessment
 
 
-@router.get("/{assessment_id}", response_model=schemas.AssessmentResponse)
-async def get_assessment(
-    assessment_id: int,
-    current_user: models.User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
-    """Get assessment by ID (with answers - for instructors)"""
-    assessment = await crud.get_assessment(db=db, assessment_id=assessment_id, include_answers=True)
-
-    if not assessment:
-        raise HTTPException(status_code=404, detail="Assessment not found")
-
-    # Check authorization
-    if assessment.created_by != current_user.id and current_user.is_student:
-        raise HTTPException(status_code=403, detail="Not authorized")
-
-    return assessment
-
-
-@router.get("/{assessment_id}/preview", response_model=schemas.AssessmentPreview)
-async def preview_assessment(
-    assessment_id: int,
-    current_user: models.User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
-    """
-    Get assessment preview (no answers - for students)
-
-    Used by students to take the assessment
-    """
-    assessment = await crud.get_assessment(db=db, assessment_id=assessment_id, include_answers=False)
-
-    if not assessment:
-        raise HTTPException(status_code=404, detail="Assessment not found")
-
-    if assessment.status != models.AssessmentStatus.COMPLETED:
-        raise HTTPException(status_code=400, detail="Assessment not ready yet")
-
-    return assessment
-
-
 @router.get("/", response_model=schemas.AssessmentListResponse)
 async def list_assessments(
     course_id: int = None,
@@ -185,6 +144,62 @@ async def list_assessments(
     }
 
 
+@router.get("/my-attempts", response_model=List[schemas.AssessmentAttemptResponse])
+async def get_my_attempts(
+    assessment_id: int = None,
+    current_user: models.User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get current user's assessment attempts"""
+    attempts = await crud.get_student_attempts(
+        db=db,
+        student_id=current_user.id,
+        assessment_id=assessment_id
+    )
+    return attempts
+
+
+@router.get("/{assessment_id}", response_model=schemas.AssessmentResponse)
+async def get_assessment(
+    assessment_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get assessment by ID (with answers - for instructors)"""
+    assessment = await crud.get_assessment(db=db, assessment_id=assessment_id)
+
+    if not assessment:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+
+    # Check authorization
+    if assessment.created_by != current_user.id and current_user.is_student:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    return schemas.AssessmentResponse.model_validate(assessment)
+
+
+@router.get("/{assessment_id}/preview", response_model=schemas.AssessmentPreview)
+async def preview_assessment(
+    assessment_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get assessment preview (no answers - for students)
+
+    Used by students to take the assessment
+    """
+    assessment = await crud.get_assessment(db=db, assessment_id=assessment_id)
+
+    if not assessment:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+
+    if assessment.status != models.AssessmentStatus.COMPLETED:
+        raise HTTPException(status_code=400, detail="Assessment not ready yet")
+
+    return schemas.AssessmentPreview.model_validate(assessment)
+
+
 @router.delete("/{assessment_id}", status_code=204)
 async def delete_assessment(
     assessment_id: int,
@@ -192,7 +207,7 @@ async def delete_assessment(
     db: AsyncSession = Depends(get_db)
 ):
     """Delete assessment"""
-    assessment = await crud.get_assessment(db=db, assessment_id=assessment_id, include_answers=True)
+    assessment = await crud.get_assessment(db=db, assessment_id=assessment_id)
 
     if not assessment:
         raise HTTPException(status_code=404, detail="Assessment not found")
@@ -214,7 +229,7 @@ async def start_attempt(
     db: AsyncSession = Depends(get_db)
 ):
     """Start an assessment attempt"""
-    assessment = await crud.get_assessment(db=db, assessment_id=assessment_id, include_answers=False)
+    assessment = await crud.get_assessment(db=db, assessment_id=assessment_id)
 
     if not assessment:
         raise HTTPException(status_code=404, detail="Assessment not found")
@@ -254,21 +269,21 @@ async def submit_attempt(
         raise HTTPException(status_code=403, detail="Not authorized")
 
     if attempt.submitted_at:
-        raise HTTPException(status_code=400, detail="Already submitted")
+        raise HTTPException(status_code=409, detail="Already submitted")
 
     # Get assessment with answers
-    assessment = await crud.get_assessment(
-        db=db,
-        assessment_id=attempt.assessment_id,
-        include_answers=True
-    )
+    assessment = await crud.get_assessment(db=db, assessment_id=attempt.assessment_id)
 
     # Grade answers
-    answers_dict = {ans.question_id: ans.answer for ans in submission.answers}
+    answers_dict = {}
+    for idx, ans in enumerate(submission.answers):
+        question_id = assessment.questions[idx].id
+        answers_dict[question_id] = ans.answer
+    
     score = _grade_assessment(assessment.questions, answers_dict)
 
     # Calculate time taken
-    time_taken = int((datetime.now() - attempt.started_at).total_seconds() / 60)
+    time_taken = int((datetime.now(timezone.utc) - attempt.started_at).total_seconds() / 60)
 
     # Update attempt
     attempt = await crud.submit_attempt(
@@ -332,18 +347,3 @@ def _grade_assessment(questions: List[models.Question], answers: dict) -> float:
             total_score += question.marks * 0.5
 
     return total_score
-
-
-@router.get("/my-attempts", response_model=List[schemas.AssessmentAttemptResponse])
-async def get_my_attempts(
-    assessment_id: int = None,
-    current_user: models.User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
-    """Get current user's assessment attempts"""
-    attempts = await crud.get_student_attempts(
-        db=db,
-        student_id=current_user.id,
-        assessment_id=assessment_id
-    )
-    return attempts
